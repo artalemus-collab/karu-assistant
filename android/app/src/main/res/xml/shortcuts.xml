@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="talk" android:enabled="true" android:icon="@drawable/ic_mic"
+        android:shortcutShortLabel="@string/talk" android:shortcutLongLabel="@string/talk">
+        <intent android:action="net.karu.phone.LISTEN" android:targetPackage="net.karu.phone"
+            android:targetClass="net.karu.phone.TalkActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="call" android:enabled="true" android:icon="@drawable/ic_mic"
+        android:shortcutShortLabel="@string/call" android:shortcutLongLabel="@string/call">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="net.karu.phone"
+            android:targetClass="net.karu.phone.CallActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="drive" android:enabled="true" android:icon="@drawable/ic_mic"
+        android:shortcutShortLabel="@string/drive" android:shortcutLongLabel="@string/drive">
+        <intent android:action="net.karu.phone.DRIVE" android:targetPackage="net.karu.phone"
+            android:targetClass="net.karu.phone.DriveActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="settings" android:enabled="true" android:icon="@drawable/ic_mic"
+        android:shortcutShortLabel="@string/settings" android:shortcutLongLabel="@string/settings">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="net.karu.phone"
+            android:targetClass="net.karu.phone.SetupActivity" />
+    </shortcut>
+</shortcuts>

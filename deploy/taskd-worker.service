@@ -1,0 +1,16 @@
+# Karu's slow background tasks (research, code in a container). install.sh fills in @USER@ and @ROOT@.
+[Unit]
+Description=Karu worker
+After=taskd-api.service
+
+[Service]
+User=@USER@
+WorkingDirectory=@ROOT@/taskd
+ExecStart=@ROOT@/venv/bin/python taskd.py worker
+Environment=PYTHONUNBUFFERED=1
+Restart=always
+RestartSec=5
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target

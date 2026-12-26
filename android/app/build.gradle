@@ -1,0 +1,58 @@
+plugins { id 'com.android.application' }
+
+// The signing key lives outside the repo (~/android/karu.keystore + keystore.properties); every update must be
+// signed with the same key or the phone refuses it, so never regenerate it.
+// Your server's address goes in android/local.properties (karu.url=https://...), see docs/ANDROID.md
+def local = new Properties()
+def localFile = rootProject.file('local.properties')
+if (localFile.exists()) localFile.withInputStream { local.load(it) }
+def ks = new Properties()
+def ksFile = new File(System.getenv('HOME'), 'android/keystore.properties')
+if (ksFile.exists()) ksFile.withInputStream { ks.load(it) }
+
+android {
+    namespace 'net.karu.phone'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'net.karu.phone'
+        minSdk 30
+        targetSdk 35
+        versionCode 54
+        versionName '4.29'
+        buildConfigField 'String', 'KARU_URL', "\"${local['karu.url'] ?: ''}\""
+        buildConfigField 'String', 'IMMICH_URL', "\"${local['immich.url'] ?: ''}\""
+        buildConfigField 'String', 'HA_URL', "\"${local['homeassistant.url'] ?: ''}\""
+    }
+    signingConfigs {
+        if (ks['password']) release {
+            storeFile new File(System.getenv('HOME'), 'android/karu.keystore')
+            storePassword ks['password']
+            keyAlias 'karu'
+            keyPassword ks['password']
+        }
+    }
+    buildTypes {
+        release { minifyEnabled false; signingConfig ks['password'] ? signingConfigs.release : signingConfigs.debug }
+    }
+    buildFeatures { buildConfig true }
+    // "Hey Karu" (WakeService): sherpa-onnx 2.0.1, Apache 2.0, kept outside the repo in ~/android/sherpa like the signing key.
+    // github.com/k2-fsa/sherpa-onnx/releases: from v2.0.1 sherpa-onnx-static-link-onnxruntime-2.0.1.aar (jni/arm64-v8a, sha256 07e042d97f3a6bd5...)
+    // and sherpa-onnx-jvm-2.0.1.jar (8320e2457b6e38dd...); from kws-models sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01.tar.bz2, the int8 files.
+    // Voice detector: silero_vad.onnx from asr-models (sha256 9e2449e1087496d8...), in android/sherpa/assets/vad.
+    // Not the -mobile package: its encoder has shapes frozen that real audio doesn't fit, and it aborts the whole app on the first sound.
+    sourceSets {
+        main {
+            jniLibs.srcDirs = [new File(System.getenv('HOME'), 'android/sherpa/jniLibs')]
+            assets.srcDirs += [new File(System.getenv('HOME'), 'android/sherpa/assets')]
+        }
+    }
+    packaging { jniLibs { useLegacyPackaging true } }   // compressed in the APK: about 10 MB instead of 24
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation files(new File(System.getenv('HOME'), 'android/sherpa/sherpa-onnx-jvm-2.0.1.jar'))
+}

@@ -1,0 +1,1 @@
+"Hey Karu" is heard by sherpa-onnx (https://github.com/k2-fsa/sherpa-onnx), Apache License 2.0, Copyright Xiaomi Corporation and contributors, with its model sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01 (Apache License 2.0). The library includes ONNX Runtime (MIT License, Copyright Microsoft Corporation).

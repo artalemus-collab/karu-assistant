@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Karu's round button on the widget: a call with him -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
+    <solid android:color="#FF1B2440" />
+    <stroke android:width="2dp" android:color="#FFFFD54A" />
+</shape>

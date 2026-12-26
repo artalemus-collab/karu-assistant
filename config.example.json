@@ -1,0 +1,18 @@
+{
+  "owner": {"name": "Alex", "home_assistant": "", "also_heard_as": []},
+  "partner": {"name": "Robin", "home_assistant": "", "also_heard_as": []},
+  "household": "Alex and Robin, and their dog Biscuit",
+  "dog": "Biscuit",
+  "about_owner": "",
+  "timezone": "Europe/Paris",
+  "place": {"name": "Lyon", "latitude": 45.764, "longitude": 4.8357},
+  "server": {
+    "local_url": "http://127.0.0.1:8700",
+    "url": "http://127.0.0.1:8700",
+    "public_url": "",
+    "proxies": ["127.0.0.1", "::1"]
+  },
+  "apps": [
+    {"name": "Home Assistant", "icon": "🏡", "url": "http://homeassistant.local:8123/", "outside": true}
+  ]
+}

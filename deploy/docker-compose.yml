@@ -1,0 +1,15 @@
+# What Karu hears and speaks with: Whisper and Piper. Both listen on this machine only.
+# Start:  docker compose -f deploy/docker-compose.yml up -d
+services:
+  whisper:
+    image: rhasspy/wyoming-whisper
+    restart: unless-stopped
+    command: --model base-int8 --language auto
+    ports: ["127.0.0.1:10300:10300"]
+    volumes: ["${HOME}/whisper-data:/data"]
+  piper:
+    image: rhasspy/wyoming-piper
+    restart: unless-stopped
+    command: --voice en_US-lessac-medium
+    ports: ["127.0.0.1:10200:10200"]
+    volumes: ["${HOME}/piper-data:/data"]

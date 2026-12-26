@@ -1,0 +1,16 @@
+# Optional: your files in Karu (the app's Files screen, share links). Start: docker compose -f deploy/filebrowser-compose.yml up -d
+# Plain files in ~/drive, web UI on the server only (127.0.0.1:8090).
+# The phone app reaches it through Karu (taskd/hub.py, /phone/files); Karu's login is in data/filebrowser.json.
+services:
+  filebrowser:
+    image: filebrowser/filebrowser:v2.63.23
+    container_name: filebrowser
+    restart: unless-stopped
+    user: "1000:1000"
+    ports:
+      - "127.0.0.1:8090:80"
+    volumes:
+      - ${HOME}/drive:/srv
+      - ./database:/database
+      - ./config:/config
+    mem_limit: 256m

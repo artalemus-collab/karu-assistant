@@ -1,0 +1,36 @@
+{
+  "owner": {
+    "name": "Alex",
+    "home_assistant": "alexander_t"
+  },
+  "partner": {
+    "name": "Robin",
+    "also_heard_as": [
+      "robyn",
+      "robbin",
+      "roben"
+    ]
+  },
+  "household": "Alex and Robin, and their dog Biscuit",
+  "timezone": "Asia/Baku",
+  "place": {
+    "name": "Baku",
+    "latitude": 40.4093,
+    "longitude": 49.8671
+  },
+  "server": {
+    "url": "https://karu.example.ts.net:10000",
+    "public_url": "https://karu.example.ts.net"
+  },
+  "paths": {
+    "data": "/tmp/karu-test-data"
+  },
+  "never_picked": [
+    "rap",
+    "rnb",
+    "dance"
+  ],
+  "recipe_sites": [
+    "marmiton.org"
+  ]
+}

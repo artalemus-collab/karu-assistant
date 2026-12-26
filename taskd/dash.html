@@ -1,0 +1,673 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Home</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{--bg:#0b0d12;--panel:#141821;--card:#171b25;--tx:#e9ecf2;--mut:#8b93a3;--line:#252b38;--acc:#ff8a3d;--acc2:#1a1208;--ok:#4ade80;--bad:#f87171;--run:#60a5fa;--chip:#222836}
+*{box-sizing:border-box}html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--tx);font:18px/1.4 system-ui,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+.hint{color:var(--mut);font-size:14px}.mut{color:var(--mut)}
+textarea,input,select{background:var(--bg);color:var(--tx);border:1px solid var(--line);font:inherit}
+textarea:focus,input:focus{outline:2px solid var(--acc);outline-offset:1px}
+button{font:inherit}
+.go{background:var(--acc);color:var(--acc2);border:0;border-radius:999px;font-weight:700;padding:10px 20px;cursor:pointer}
+.row{display:flex;gap:8px;align-items:center;margin-top:10px}
+.seg{display:flex;gap:6px;margin:4px 0 8px}.seg .chip{flex:1;margin:0}.seg .chip[aria-checked=true]{background:var(--acc);color:var(--acc2);font-weight:700}
+dialog{background:var(--panel);color:var(--tx);border:1px solid var(--line);border-radius:16px;padding:16px;width:min(92vw,440px)}
+dialog::backdrop{background:#000a}
+#app{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:14px;padding:14px}
+#top{display:flex;align-items:center;justify-content:space-between}
+/* the top-right buttons live in the menu (dashx.js) now; they stay in the page, hidden, so their handlers still work.
+   Only the camera shows itself, while it's on or has a problem (and face recognition with it): you can always tell it's watching */
+#top .chip{display:none}#top #camchip.live{display:inline-block}body.camlive #top #facechip:not([hidden]){display:inline-block}
+#clock{font-size:40px;font-weight:700;line-height:1}#date{color:var(--mut);font-size:16px}
+.chip{background:var(--chip);color:var(--tx);border:0;border-radius:999px;padding:8px 14px;margin-left:6px;cursor:pointer;font-size:15px}
+/* Karu owns the stage (column 1); column 2 is a narrow stack of small widgets (#side). An overlay (recipe, player,
+   library, automations, YouTube, the map) takes column 2 and widens it; Karu stays visible, just smaller. */
+#grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,330px);grid-template-rows:minmax(0,1fr);gap:14px;min-height:0;transition:grid-template-columns .35s ease}
+@media(min-width:1001px){
+ #navpanel,#playerpanel,#libpanel,#autopanel,#ytwpanel,#mappanel,#calpanel{grid-column:2!important;grid-row:1!important}
+ body:is(.navopen,.playeropen,.libopen,.autoopen,.ytwopen,.mapopen,.calopen) #grid{grid-template-columns:minmax(0,.7fr) minmax(0,1.7fr)}
+ body:is(.navopen,.playeropen,.libopen,.autoopen,.ytwopen,.mapopen,.calopen) #side{display:none}
+ body #chatpanel{display:flex!important}body #wxpanel{display:flex!important}}   /* dashx.js hides these with an overlay open; Karu's mic and the weather stay */
+#side{grid-column:2;grid-row:1;display:flex;flex-direction:column;gap:14px;min-height:0;overflow:hidden}
+#side .panel{flex:none;padding:14px 16px}
+#side h3{margin:0 0 8px;font-size:13px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--mut)}
+#who{display:flex;flex-direction:column;gap:10px;cursor:pointer}
+.person{display:flex;align-items:center;gap:12px}
+.av{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:18px;background:var(--chip);border:3px solid var(--mut);flex:none}
+.person.in .av{border-color:var(--ok)}.person .pn{font-weight:600}.person .ps{color:var(--mut);font-size:14px}.person.in .ps{color:var(--ok)}
+#today ul{list-style:none;margin:0;padding:0;font-size:16px}#today li{padding:3px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#today li::before{content:"•";color:var(--acc);margin-right:8px}#today .lname{color:var(--mut);font-size:14px;margin-top:8px}
+#today .more,#today .empty{color:var(--mut);font-size:14px}
+/* "Karu today" (did.py): what he did, newest first; a mistake in red, a tap shows what was heard and said, and where to fix it */
+#side #didpanel{flex:1 1 auto;min-height:0}#did{overflow-y:auto;min-height:0;display:flex;flex-direction:column;gap:2px}
+#did .di{display:flex;gap:8px;align-items:baseline;padding:5px 2px;border-radius:10px;cursor:pointer;font-size:15px}
+#did .di .ic{flex:none;width:22px;text-align:center}#did .di .tx{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#did .di .tm{flex:none;color:var(--mut);font-size:13px}#did .di.bad .tx{color:var(--bad)}#did .di.open{background:var(--chip)}
+#did .dd{font-size:14px;color:var(--mut);padding:2px 6px 8px 32px;white-space:normal}#did .dd b{color:var(--tx);font-weight:600}
+#did .dd button{margin-top:6px;background:var(--chip);color:var(--tx);border:1px solid var(--line);border-radius:12px;padding:8px 14px;font-size:14px}
+#today ul.soon li::before{content:"";margin:0}#today ul.soon b{color:var(--acc);font-weight:600;font-size:14px;margin-right:4px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:14px;min-height:0;display:flex;flex-direction:column;position:relative;overflow:hidden}
+#foxpanel{grid-column:1;grid-row:1;cursor:pointer}
+/* chat is now a captions-only overlay on top of Karu's panel: no card, just last-said text + a bigger mic (see #chatpanel rules below and the composer markup) */
+#chatpanel{grid-column:1;grid-row:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:10px;padding:18px;overflow:visible;pointer-events:none;z-index:3;
+ background:transparent!important;border:0!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+#mappanel{grid-column:2;grid-row:1;padding:0;display:none}body.mapopen #mappanel{display:flex}   /* only when asked ("show the map", or a tap on Who's home) */
+#mapclose{position:absolute;top:10px;right:10px;z-index:600}
+/* clock & weather share the top-left corner; a tap on the weather opens the forecast card */
+#tl{display:flex;align-items:center;gap:22px}
+#wxpanel{display:flex;align-items:center;gap:10px;cursor:pointer;padding-left:22px;border-left:1px solid rgba(255,255,255,.18)}
+#wxpanel #wnow{font-size:32px;line-height:1}#wtoday{color:#b3bccb;font-size:15px}#wdays{display:none!important}
+#foxbox{flex:1;min-height:0;display:grid;place-items:center}
+#foxbox svg,#foxbox img{height:100%;max-width:100%}
+#map{flex:1;min-height:0;border-radius:20px}
+.leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.85) contrast(.9)}.leaflet-container{background:var(--bg)}
+#mapmsg{position:absolute;left:0;right:0;top:46%;text-align:center;color:var(--mut);z-index:500;padding:0 20px;pointer-events:none}
+.pin{width:36px;height:36px;border-radius:50%;background:var(--chip);color:var(--tx);border:3px solid var(--run);display:grid;place-items:center;font-weight:700}
+.pin.in{border-color:var(--ok)}.pin.h{border-color:var(--acc);background:#2b1d10}
+#wxdetail{position:fixed;top:86px;left:14px;width:min(calc(100vw - 32px),400px);max-height:72vh;background:var(--panel);padding:14px;overflow-y:auto;z-index:20;font-size:17px;
+ border-radius:16px;border:1px solid rgba(255,255,255,.13);box-shadow:0 10px 30px rgba(0,0,0,.4)}
+#wxdetail h4{margin:0 0 8px;font-size:18px}#wxdetail .wd{display:flex;gap:10px;align-items:center;padding:8px;border-radius:10px}
+#wxdetail .wd.hl{background:var(--chip);outline:2px solid var(--acc)}#wxdetail .wd .wi{font-size:26px}#wxdetail .wd small{display:block;color:var(--mut)}#wdays{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:10px;text-align:center;font-size:15px}
+.wi{font-size:30px}
+#slots{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+#music.idle{display:none}   /* now playing shows only while something plays */
+.slot{border:2px dashed var(--line);border-radius:16px;display:grid;place-items:center;color:var(--mut);min-height:64px;font-size:14px}
+#music,#yt{grid-column:1;max-width:min(100%,900px);background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:10px 14px;display:flex;align-items:center;gap:14px;min-width:0}
+#mcov,#ytcov{width:64px;height:64px;border-radius:10px;background:var(--chip);flex:none;display:grid;place-items:center;font-size:28px;color:var(--mut);overflow:hidden}
+#mcov img,#ytcov img{width:100%;height:100%;object-fit:cover}
+#minfo,#ytinfo{flex:1;min-width:0}
+#mtitle,#martist,#yttitle,#ytsub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#mtitle,#yttitle{font-weight:700}#martist,#ytsub{color:var(--mut);font-size:14px}
+#yt[hidden]{display:none}
+#mbar{display:flex;align-items:center;gap:8px;margin-top:6px;font-size:12px;color:var(--mut)}
+#mprog{flex:1;height:6px;background:var(--chip);border-radius:3px;cursor:pointer;overflow:hidden}#mprog b{display:block;height:100%;width:0;background:var(--acc)}
+#mctl{display:flex;gap:6px;flex:none}
+.mb{background:var(--chip);color:var(--tx);border:0;border-radius:999px;width:44px;height:44px;font-size:17px;cursor:pointer;padding:0}
+.mb.big{width:52px;height:52px;background:var(--acc);color:var(--acc2);font-size:20px}
+#mcov,#mtitle{cursor:pointer}
+#msrc{font-size:12px;font-weight:600;color:var(--acc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:1px}#msrc:empty{display:none}   /* what started it: Radio Karu, a mix, ... */
+#mvolw{display:flex;align-items:center;gap:4px;flex:none;color:var(--mut)}#mvol{width:90px;accent-color:var(--acc)}
+#chatpanel .chbar,#chatpanel .chmsgs,#chatpanel #chText,#chatpanel #chSpk,#chatpanel #chSend{display:none}
+#chatpanel .chin{pointer-events:none}
+#chatpanel #chMic{pointer-events:auto;width:76px;height:76px;font-size:32px;border-radius:50%}
+#lastsaid{text-align:center;max-width:94%;pointer-events:none}
+#lastsaid div{margin:2px 0;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;text-shadow:0 2px 10px rgba(0,0,0,.6)}
+#lastsaid #lastUser{color:var(--tx);opacity:.85;font-size:16px}
+#lastsaid #lastKaru{color:var(--acc);font-size:18px;font-weight:600}
+#sleep{position:fixed;inset:0;background:#000;z-index:50;display:grid;place-items:center;opacity:0;pointer-events:none;transition:opacity 1.2s}
+#sleep.on{opacity:1;pointer-events:auto}#sclock{font-size:64px;color:#2a2f3a;font-weight:700}
+#start{position:fixed;inset:0;background:var(--bg);z-index:100;display:grid;place-items:center;text-align:center;padding:20px}
+#start.gone{display:none}#start input{width:min(80vw,340px);padding:12px;border-radius:12px;margin:12px 0}
+#cam{position:fixed;width:1px;height:1px;opacity:0;pointer-events:none}
+/* ---------- sky background, glass panels, Karu's stage (look only; see sky.js and that section in dashx.js) ---------- */
+#app{position:relative;z-index:1;overflow:clip}   /* the lantern glow (#karulight, inset -400px) made the page taller than the screen, and anything that scrolled it (a focus, a chat message) left the whole dashboard slid up */
+#sky{position:fixed;inset:0;z-index:0;width:100%;height:100%;background:#0a1020}
+#sky,#foxbox{will-change:transform}   /* own cached layers: a clock tick or a frame of Karu doesn't force a repaint of the sky */
+body.bg-off #sky{display:none}
+/* glass panels (Panel style = glass; solid = the old opaque panels) */
+.panel,#music,#yt,.slot{background:rgba(13,17,27,.72);border:1px solid rgba(255,255,255,.13);box-shadow:0 10px 30px rgba(0,0,0,.32),inset 0 1px 0 rgba(255,255,255,.06);border-radius:20px}
+#music,#yt,.slot{border-radius:16px}
+.slot{border-style:solid}
+body.fx-full.panels-glass .panel,body.fx-full.panels-glass #music,body.fx-full.panels-glass #yt,body.fx-full.panels-glass .slot{-webkit-backdrop-filter:blur(14px) saturate(1.15);backdrop-filter:blur(14px) saturate(1.15)}
+body.panels-solid .panel,body.panels-solid #music,body.panels-solid #yt,body.panels-solid .slot{background:var(--panel);border-color:var(--line);box-shadow:none}
+body.panels-solid .slot{border:2px dashed var(--line);background:transparent}
+.chip{background:rgba(34,40,54,.82)}
+#wxdetail{background:rgba(13,17,27,.94)}
+/* Karu's stage: no card at all, a glow behind, a shadow and a light pool under the feet */
+#foxpanel{background:transparent!important;border:0!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;overflow:visible}
+#foxbox{position:relative;z-index:2}
+#foxglow{position:absolute;left:50%;top:50%;width:min(130%,900px);aspect-ratio:1;transform:translate(-50%,-52%);pointer-events:none;z-index:0;
+ color:#ff9a4d;background:radial-gradient(circle,currentColor 0%,transparent 62%);opacity:.16;transition:color 1s ease,opacity 1s ease}
+#foxglow::after{content:"";position:absolute;inset:18%;border-radius:50%;background:radial-gradient(circle,currentColor 0%,transparent 66%);opacity:0}
+#foxpanel[data-glow=speak] #foxglow{color:#ff8a3d;opacity:.42}
+#foxpanel[data-glow=speak] #foxglow::after{opacity:var(--pulse,.3)}   /* pulses with his mouth (dashx.js) */
+#foxpanel[data-glow=listen] #foxglow{color:#2dd4bf;opacity:.38}
+#foxpanel[data-glow=excited] #foxglow{color:#ffd166;opacity:.55}
+#foxpanel[data-glow=impatient] #foxglow{color:#f5b94a;opacity:.24}
+#foxpanel[data-glow=sleep] #foxglow{color:#6b7fd1;opacity:.04}
+#foxpanel[data-glow=dance] #foxglow{color:#e879f9;opacity:.4}
+#foxpanel[data-glow=dance] #foxglow::after{opacity:var(--pulse,.3);transition:opacity .12s ease-out}   /* karu.js pulses it on the beat */
+body.fx-off #foxglow::after{opacity:0!important}
+#foxground,#foxpool{position:absolute;left:0;top:0;pointer-events:none;border-radius:50%;transform-origin:50% 50%;z-index:1;transition:transform .08s linear,opacity .08s linear}   /* moves with each fox frame, like the bounce */
+#foxground{background:radial-gradient(closest-side,rgba(0,0,0,.55),rgba(0,0,0,.25) 55%,transparent)}
+#foxpool{background:radial-gradient(closest-side,rgba(255,214,170,.22),rgba(255,214,170,.06) 60%,transparent)}
+#foxpanel[data-glow=listen] #foxpool{background:radial-gradient(closest-side,rgba(110,240,220,.26),transparent)}
+/* sleep view: the backdrop dims behind a translucent night */
+#sleep{background:rgba(2,3,7,.9)}#sclock{color:#5d667c}
+#date{color:#b3bccb}   /* sits right on the sky: lighter than --mut so it stays readable (AA) in daylight */
+@media(max-width:1000px){body{overflow:auto}#app{height:auto}#grid{grid-template-columns:1fr;grid-template-rows:none}
+#foxpanel,#mappanel{grid-column:1;grid-row:auto;min-height:340px}#chatpanel{grid-column:1;grid-row:1;min-height:0}#side{grid-column:1;grid-row:auto}
+#slots{grid-template-columns:1fr}.slot{display:none}#tl{gap:12px}#wxpanel{padding-left:12px}#wtoday{display:none}
+#music,#yt{grid-column:1;flex-wrap:wrap}#minfo,#ytinfo{flex-basis:calc(100% - 80px)}}
+
+/* ================= 2026-10-31 design pass: aurora background, Karu sized to the stage, caption bubble, music in the side column ================= */
+/* aurora: three soft colour glows drifting slowly (plain radial gradients, no blur filter: cheap on the kiosk), tinted by time of day */
+:root{--a0:#070a16;--a1:#3b2a8f;--a2:#0f5e7a;--a3:#6b2d73}
+body.tod-day{--a0:#0b1828;--a1:#2563c9;--a2:#169a96;--a3:#6d55c9}
+body.tod-dusk{--a0:#130c19;--a1:#c0507a;--a2:#e8873f;--a3:#4b3a9a}
+#aurora{position:fixed;inset:0;z-index:0;overflow:hidden;display:none;background:var(--a0);transition:background 3s}
+body.bg-aurora #aurora{display:block}body.bg-aurora #sky{display:none}
+#scene{position:fixed;inset:0;z-index:0;width:100%;height:100%;display:none;background:#0a1020}body.bg-weather #scene{display:block}body.bg-weather #sky{display:none}
+#aurora i{position:absolute;border-radius:50%;opacity:.5;will-change:transform;transition:background 3s}
+#aurora i:nth-child(1){width:75vmax;height:75vmax;left:-25vmax;top:-35vmax;background:radial-gradient(circle,var(--a1),transparent 68%);animation:au1 52s ease-in-out infinite alternate}
+#aurora i:nth-child(2){width:65vmax;height:65vmax;right:-25vmax;top:-5vmax;background:radial-gradient(circle,var(--a2),transparent 68%);animation:au2 64s ease-in-out infinite alternate}
+#aurora i:nth-child(3){width:70vmax;height:60vmax;left:15vmax;bottom:-40vmax;background:radial-gradient(circle,var(--a3),transparent 68%);animation:au3 72s ease-in-out infinite alternate}
+#aurora::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 50% 40%,transparent 35%,rgba(0,0,0,.5));pointer-events:none}
+body.wx-rain #aurora i{opacity:.32}body.wx-rain #aurora{filter:saturate(.7)}
+@keyframes au1{to{transform:translate(18vmax,12vmax) scale(1.15)}}
+@keyframes au2{to{transform:translate(-16vmax,14vmax) scale(.9)}}
+@keyframes au3{to{transform:translate(-12vmax,-10vmax) scale(1.1)}}
+body.fx-light #aurora i,body.fx-off #aurora i,body:has(#sleep.on) #aurora i{animation-play-state:paused}
+@media(prefers-reduced-motion:reduce){#aurora i{animation:none}}
+/* Karu: sized by height and standing on the stage's bottom edge (percent heights don't resolve inside the old grid
+   cell, so the SVG fell back to the full column WIDTH and drew ~1700 px tall, overflowing the music card) */
+#foxpanel #foxbox{position:absolute;left:0;right:0;top:0;bottom:118px;display:flex;align-items:flex-end;justify-content:center;z-index:2}
+#foxpanel #foxbox svg,#foxpanel #foxbox img{height:min(86%,640px);width:auto;max-width:92%}
+/* captions: one glass speech bubble next to the mic, under Karu -- never on top of the face */
+#chatpanel{flex-direction:row!important;align-items:flex-end!important;justify-content:center!important;gap:16px!important;padding:0 24px 18px!important}
+#lastsaid{order:0;text-align:left;max-width:min(680px,78%);padding:14px 20px;border-radius:22px 22px 22px 6px;background:rgba(10,14,26,.66);
+ border:1px solid rgba(255,255,255,.12);box-shadow:0 12px 32px rgba(0,0,0,.35);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);transition:opacity .6s,transform .6s}
+#lastsaid.gone{opacity:0;transform:translateY(8px)}
+#lastsaid div{text-shadow:none!important}
+#lastsaid #lastUser{font-size:15px;color:#aeb6c6;opacity:1}#lastsaid #lastUser:not(:empty)::before{content:"You · ";color:#7d8698}
+#lastsaid #lastKaru{font-size:21px;font-weight:500;color:#f4f6fb;margin-top:4px}
+#lastsaid #lastKaru:empty,#lastsaid #lastUser:empty{display:none}
+#chatpanel #composer{order:1}
+#chatpanel #chMic{width:68px!important;height:68px!important;font-size:28px!important;background:rgba(255,255,255,.1)!important;border:1px solid rgba(255,255,255,.2)!important;
+ box-shadow:0 8px 24px rgba(0,0,0,.35);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+/* widgets: one consistent glass card style */
+#side{gap:12px}
+#side .panel,#side #music,#side #yt{background:rgba(12,16,28,.55);border:1px solid rgba(255,255,255,.11);border-radius:22px;box-shadow:0 10px 30px rgba(0,0,0,.28);
+ -webkit-backdrop-filter:blur(20px) saturate(1.2);backdrop-filter:blur(20px) saturate(1.2)}
+/* now playing, as a side card: cover + title, progress, then the controls */
+#side #slots{display:flex;flex-direction:column;gap:12px}
+#side #music,#side #yt{flex-wrap:wrap;gap:10px 12px;padding:14px 16px;max-width:none;grid-column:auto}
+#side #mcov,#side #ytcov{width:58px;height:58px;border-radius:12px}
+#side #minfo,#side #ytinfo{flex:1 1 calc(100% - 72px);min-width:0}
+#side #mtitle,#side #yttitle{font-size:17px}
+#side #mctl{flex:1 1 100%;display:flex;justify-content:space-between;gap:4px}
+#side .mb{width:38px;height:38px;font-size:15px;background:rgba(255,255,255,.08)}#side .mb.big{width:48px;height:48px;font-size:18px}
+#side #mvolw{flex:1 1 100%}#side #mvol{flex:1;width:auto}
+#side #ytctl{display:flex;gap:6px}
+</style></head><body class="fx-full bg-weather panels-glass">
+<canvas id="scene" aria-hidden="true"></canvas>
+<canvas id="sky" aria-hidden="true"></canvas>
+<div id="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
+<div id="app">
+ <div id="top"><div id="tl"><div><div id="clock">--:--</div><div id="date"></div></div>
+  <div id="wxpanel" role="button" tabindex="0" aria-label="Weather: tap for the forecast"><div id="wnow" class="mut">…</div><div id="wtoday"></div><div id="wdays"></div></div></div>
+  <div><button class="chip" id="appchip" aria-label="Open the assistant app">🤖</button><span class="chip" id="facechip" hidden aria-label="Face recognition is active">🙂</span><button class="chip" id="camchip">🎥 off</button><button class="chip" id="sndchip">🔊</button><button class="chip" id="fschip">⛶</button><button class="chip" id="setchip">⚙︎</button></div></div>
+ <div id="grid">
+  <div class="panel" id="foxpanel"><div id="foxglow"></div><div id="foxground"></div><div id="foxpool"></div><div id="foxbox"></div></div>
+  <div class="panel" id="chatpanel"><div id="lastsaid"><div id="lastUser"></div><div id="lastKaru"></div></div><div id="composer"></div><div id="list" hidden></div></div>
+  <div id="side">
+   <div class="panel" id="todaypanel"><h3>Today</h3><div id="today"><div class="empty">…</div></div></div>
+   <div class="panel" id="whopanel"><h3>Who's home</h3><div id="who" role="button" tabindex="0" aria-label="Who's home: tap for the map"><div class="empty">…</div></div></div>
+   <div class="panel" id="didpanel" hidden><h3>Karu today</h3><div id="did"></div></div>
+  <div id="slots">
+  <div id="music"><div id="mcov">♪</div>
+   <div id="minfo"><div id="msrc"></div><div id="mtitle">Nothing playing</div><div id="martist">Say “play” and an artist, album or genre</div>
+    <div id="mbar"><span id="mcur"></span><div id="mprog"><b></b></div><span id="mdur"></span></div></div>
+   <div id="mctl"><button class="mb" id="mprev" aria-label="Previous">⏮</button><button class="mb big" id="mplay" aria-label="Play or pause">▶</button><button class="mb" id="mdown" aria-label="Less of this song" title="Less of this">👎</button><button class="mb" id="mnext" aria-label="Next">⏭</button><button class="mb" id="mlike" aria-label="I like this song" title="Like">♡</button><button class="mb" id="mshuf" aria-label="Shuffle">🔀</button><button class="mb" id="mexp" aria-label="Expand the player">⤢</button><button class="mb" id="mlib" aria-label="Music library">📚</button></div>
+   <label id="mvolw" aria-label="Volume">🔉<input id="mvol" type="range" min="0" max="100" step="1" value="60"></label></div>
+  <div id="yt" hidden><div id="ytcov">📺</div>
+   <div id="ytinfo"><div id="yttitle">Nothing playing</div><div id="ytsub">YouTube</div></div>
+   <div id="ytctl"><button class="mb big" id="ytexp" aria-label="Open the YouTube player">⤢</button><button class="mb" id="ytstop" aria-label="Stop">⏹</button></div></div>
+  </div>
+ </div>
+  <div class="panel" id="mappanel"><div id="map"></div><div id="mapmsg"></div><button class="chip" id="mapclose" aria-label="Close the map">✕</button></div>
+ </div>
+</div>
+<div id="sleep"><div id="sclock"></div></div>
+<div id="start"><div><h1 style="margin:0 0 6px">🐻 Home</h1><p class="hint">One tap starts the camera, sound and keeps the screen awake.</p>
+ <input id="stok" type="password" placeholder="Access token or pairing code (first time only)" autocomplete="off"><br><button class="go" id="startbtn">Start</button></div></div>
+<dialog id="set"><form method="dialog"><label class="hint">Motion sensitivity (lower = more sensitive)</label>
+ <input id="thr" type="range" min="2" max="20" step="0.5" style="width:100%"><div class="hint" id="thrv"></div>
+ <label class="hint">Camera</label>
+ <div id="cammode" role="radiogroup" style="display:flex;gap:6px;margin:4px 0 4px">
+  <button type="button" class="chip" data-m="auto" style="flex:1;margin:0">Auto</button><button type="button" class="chip" data-m="on" style="flex:1;margin:0">On</button><button type="button" class="chip" data-m="off" style="flex:1;margin:0">Off</button></div>
+ <div class="hint" id="cammodehint" style="margin-bottom:8px"></div>
+ <label class="hint">Background</label>
+ <div class="seg" id="bgmode" data-key="bgMode"><button type="button" class="chip" data-v="weather">Weather</button><button type="button" class="chip" data-v="aurora">Aurora</button><button type="button" class="chip" data-v="auto">Sky</button><button type="button" class="chip" data-v="static">Static</button><button type="button" class="chip" data-v="off">Off</button></div>
+ <label class="hint">Effects</label>
+ <div class="seg" id="fxmode" data-key="fxMode"><button type="button" class="chip" data-v="full">Full</button><button type="button" class="chip" data-v="light">Light</button><button type="button" class="chip" data-v="off">Off</button></div>
+ <label class="hint">Panel style</label>
+ <div class="seg" id="panelstyle" data-key="panelStyle"><button type="button" class="chip" data-v="glass">Glass</button><button type="button" class="chip" data-v="solid">Solid</button></div>
+ <div class="hint" id="lookhint" style="margin-bottom:8px"></div>
+ <label class="hint">House music on this screen</label>
+ <div class="seg" id="spkmode" role="radiogroup"><button type="button" class="chip" data-v="on">Plays it</button><button type="button" class="chip" data-v="off">Remote only</button></div>
+ <label class="hint">Access token</label><div class="hint" id="whoami" style="margin-bottom:6px"></div><input id="stok2" type="password" placeholder="Paste a token or type a pairing code" style="width:100%;padding:10px;border-radius:10px">
+ <div class="row"><button class="go" id="setsave" value="ok">Save</button></div></form></dialog>
+<dialog id="dlg"><form method="dialog"><label class="hint">Access token</label><input id="tok" type="password" style="width:100%;padding:10px;border-radius:10px">
+ <p class="hint" id="tokmsg"></p><div class="row"><button class="go" id="save" value="ok">Save</button></div></form></dialog>
+<video id="cam" muted playsinline></video>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="/karu.js"></script><script src="/chat.js"></script><script src="/voice.js"></script><script src="/camctl.js"></script>
+<script>
+(()=>{
+const Q=s=>document.querySelector(s);
+const gv=k=>{try{return localStorage[k]||""}catch(e){return""}};
+const sv=(k,v)=>{try{localStorage[k]=v}catch(e){}};
+const tok=()=>gv("tok");
+addEventListener("scroll",()=>{if(innerWidth>1000&&(scrollX||scrollY))scrollTo(0,0)},{passive:true});   // the big screen never scrolls (narrow screens do)
+const esc=s=>String(s||"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const now=()=>Date.now();
+const setText=(e,t)=>{if(e&&e.textContent!==t)e.textContent=t};   // skip no-op writes (they still cost a repaint)
+
+/* ---------- the fox: drawn in code, two frames per state ---------- */
+function fox(p){
+ const O="#ff8a3d",D="#d9622b",C="#fff1dc",K="#2a1a12",dx=p.eye==="side"?4:0;
+ let eyes;
+ if(p.eye==="closed")eyes=`<path d="M68 96q12 9 24 0M108 96q12 9 24 0" stroke="${K}" stroke-width="4.5" fill="none" stroke-linecap="round"/>`;
+ else if(p.eye==="happy")eyes=`<path d="M68 98q12-14 24 0M108 98q12-14 24 0" stroke="${K}" stroke-width="4.5" fill="none" stroke-linecap="round"/>`;
+ else eyes=`<ellipse cx="${80+dx}" cy="94" rx="6.5" ry="9" fill="${K}"/><ellipse cx="${120+dx}" cy="94" rx="6.5" ry="9" fill="${K}"/><circle cx="${82+dx}" cy="90" r="2.4" fill="#fff"/><circle cx="${122+dx}" cy="90" r="2.4" fill="#fff"/>`;
+ const mouth=p.mouth==="open"?`<ellipse cx="100" cy="124" rx="9" ry="10" fill="#7a1f1f"/><ellipse cx="100" cy="130" rx="5" ry="4" fill="#f08080"/>`
+  :p.mouth==="small"?`<ellipse cx="100" cy="122" rx="6" ry="4.5" fill="#7a1f1f"/>`
+  :p.mouth==="closed"?`<path d="M91 120h18" stroke="${K}" stroke-width="3.5" stroke-linecap="round"/>`
+  :`<path d="M89 118q11 9 22 0" stroke="${K}" stroke-width="3.5" fill="none" stroke-linecap="round"/>`;
+ const ex={z1:'<text x="150" y="44" font-size="26" fill="#9db4ff">z</text><text x="168" y="24" font-size="18" fill="#9db4ff">z</text>',
+  z2:'<text x="152" y="38" font-size="30" fill="#9db4ff">Z</text><text x="170" y="18" font-size="20" fill="#9db4ff">z</text>',
+  bang:'<text x="150" y="52" font-size="40" font-weight="700" fill="#ffd166">!</text>',
+  dots:'<text x="146" y="52" font-size="34" font-weight="700" fill="#ffd166">…</text>',
+  spark1:'<text x="20" y="40" font-size="28" fill="#ffd166">✦</text><text x="160" y="60" font-size="22" fill="#ffd166">✦</text>',
+  spark2:'<text x="30" y="70" font-size="22" fill="#ffd166">✦</text><text x="150" y="34" font-size="30" fill="#ffd166">✦</text>'}[p.extra]||"";
+ const paw=p.paw?-8:0;
+ return `<svg viewBox="0 0 200 240" xmlns="http://www.w3.org/2000/svg"><g transform="translate(0 ${p.bob||0})">
+ <g transform="rotate(${p.tail||0} 135 190)"><path d="M135 195C185 195 195 140 175 112C172 150 150 160 128 160Z" fill="${O}"/><path d="M175 112C189 128 190 150 182 168C168 160 165 138 175 112Z" fill="${C}"/></g>
+ <ellipse cx="100" cy="188" rx="46" ry="42" fill="${O}"/><ellipse cx="100" cy="196" rx="27" ry="30" fill="${C}"/>
+ <ellipse cx="80" cy="226" rx="14" ry="8" fill="${D}"/><ellipse cx="120" cy="${226+paw}" rx="14" ry="8" fill="${D}"/>
+ <g transform="rotate(${p.tilt||0} 100 110)"><path d="M54 78L46 18L96 56Z" fill="${O}"/><path d="M146 78L154 18L104 56Z" fill="${O}"/><path d="M58 64L54 36L80 54Z" fill="${K}"/><path d="M142 64L146 36L120 54Z" fill="${K}"/>
+ <ellipse cx="100" cy="104" rx="54" ry="46" fill="${O}"/><path d="M46 108Q100 150 154 108Q146 150 100 152Q54 150 46 108Z" fill="${C}"/>
+ ${eyes}<ellipse cx="100" cy="108" rx="7.5" ry="5.5" fill="${K}"/>${mouth}</g>${ex}</g></svg>`;
+}
+const ANIMS={
+ sleep:[{p:{eye:"closed",mouth:"closed",tail:2,bob:0,extra:"z1"},ms:1400},{p:{eye:"closed",mouth:"closed",tail:2,bob:3,extra:"z2"},ms:1400}],
+ wait:[{p:{eye:"open",mouth:"smile",tail:-10,bob:0},ms:2300},{p:{eye:"closed",mouth:"smile",tail:10,bob:0},ms:220}],
+ speak:[{p:{eye:"open",mouth:"open",tail:-6,bob:-2},ms:170},{p:{eye:"open",mouth:"small",tail:6,bob:0},ms:170}],
+ impatient:[{p:{eye:"side",mouth:"closed",tail:-28,extra:"bang",paw:1},ms:320},{p:{eye:"side",mouth:"closed",tail:28,extra:"dots",paw:0},ms:320}],
+ excited:[{p:{eye:"happy",mouth:"open",tail:-35,bob:-16,extra:"spark1",tilt:-4},ms:230},{p:{eye:"happy",mouth:"open",tail:35,bob:0,extra:"spark2",tilt:4},ms:230}],
+ listen:[{p:{eye:"open",mouth:"smile",tail:-6,bob:0,tilt:-5},ms:600},{p:{eye:"open",mouth:"smile",tail:6,bob:0,tilt:-5},ms:600}],
+ dance:[{p:{eye:"happy",mouth:"smile",tail:-30,bob:-8,tilt:-6},ms:260},{p:{eye:"open",mouth:"open",tail:30,bob:0,tilt:6},ms:260}]
+};
+let OVR={},mode="sleep",speaking=false,busy=false,excitedUntil=0,impatientUntil=0,nextImpatient=0,lastActive=now(),lastGreet=0,audioReady=false;
+let napUntil=0,danceUntil=0,musicWas=false,danceKey="";
+const musicOn=()=>{const a=kmAu();return !!(audioReady&&M.track&&M.playing&&a&&!a.paused)};   // Karu dances while something is actually playing
+let callSt="";   // call mode (call.js): listening | thinking | speaking, "" when there's no call
+function pickAnim(){
+ if(callSt)return callSt==="speaking"?"speak":callSt==="thinking"?"think":"listen";
+ if(mode==="sleep"||now()<napUntil)return"sleep";
+ if(recording||recApp||wakeOn)return"listen";
+ if(speaking)return"speak";
+ if(busy)return"think";   // the reply is being worked out
+ if(now()<excitedUntil)return"excited";
+ if(musicOn()||now()<danceUntil)return"dance";
+ if(now()<impatientUntil)return"impatient";
+ return"wait"}
+let curAnim="",fi=0;
+function tick(){
+ const mo=musicOn();   // music just started: a happy burst, then the dance; a new song: a spin
+ if(mo&&!musicWas&&mode==="awake")excitedUntil=Math.max(excitedUntil,now()+1600);
+ if(mo&&mKey!==danceKey){if(danceKey&&window.Karu){window.Karu.newTrack();window.Karu.cue("spin")}danceKey=mKey}
+ musicWas=mo;
+ const a=pickAnim();if(a!==curAnim){curAnim=a;fi=0}
+ const base=ANIMS[a],ov=OVR[a],f=base[fi%base.length];
+ const box=Q("#foxbox");   // Karu the bear (karu.js) is the character now; the drawn fox above is the fallback
+ if(ov)box.innerHTML=`<img src="${ov[fi%ov.length]}" alt="">`;
+ else if(window.Karu)window.Karu.frame(box,a,fi,{hype:now()<excitedUntil,music:mo});   // karu.js animates him itself, this only sets the state
+ else box.innerHTML=fox(f.p);
+ const kb=!ov&&window.Karu?window.Karu.lift():f.p.bob||0;
+ document.dispatchEvent(new CustomEvent("foxframe",{detail:{anim:a,bob:kb,ms:f.ms}}));   // for the shadow/glow (look only)
+ fi++;setTimeout(tick,f.ms)}
+fetch("/fox-index").then(r=>r.json()).then(j=>{OVR=j}).catch(()=>{});
+
+/* ---------- wake / sleep ---------- */
+function wake(why){
+ lastActive=now();
+ if(mode==="awake")return;
+ mode="awake";Q("#sleep").classList.remove("on");excitedUntil=now()+4000;maybeGreet()}
+function sleep(){mode="sleep";Q("#sleep").classList.add("on")}
+function interact(){lastActive=now();if(mode==="sleep")wake("touch")}
+document.addEventListener("pointerdown",()=>{if(!Q("#start").classList.contains("gone"))return;interact()});
+document.addEventListener("keydown",()=>{if(Q("#start").classList.contains("gone"))interact()});
+Q("#foxpanel").addEventListener("pointerdown",()=>{   // a tap on Karu while he answers stops him; otherwise he plays
+ if(window.karuCall&&window.karuCall.active){if(callSt==="speaking")window.karuCall.stop();return}
+ if(speaking||busy){if(window.karuHush)window.karuHush();else if(window.chatStop)window.chatStop();return}
+ excitedUntil=now()+2500;if(window.Karu)window.Karu.poke()});
+setInterval(()=>{
+ if(appShown()||musicOn())lastActive=now();   // music playing keeps the screen awake (Karu is dancing)
+ const idle=now()-lastActive;
+ if(mode==="awake"&&!speaking&&!busy){
+  if(idle>(DC.on?120000:300000))sleep();
+  else if(idle>45000&&now()>nextImpatient&&!musicOn()){impatientUntil=now()+6000;nextImpatient=now()+60000}}
+ const d=new Date(),t=d.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});
+ setText(Q("#clock"),t);setText(Q("#sclock"),t);   // only when it changed: each write repaints the screen
+ setText(Q("#date"),d.toLocaleDateString([],{weekday:"long",day:"numeric",month:"long"}));
+ // day/dusk/night: from the weather scene's real sunrise/sunset when it's showing, else by the clock
+ const sp=window.Scene&&window.Scene.params,hr=d.getHours(),b=document.body;
+ const tod=sp?{night:"night",dawn:"dusk",dusk:"dusk",day:"day",golden:"day"}[sp.tod]:hr>=8&&hr<17?"day":(hr>=6&&hr<8)||(hr>=17&&hr<20)?"dusk":"night";
+ for(const t of["day","dusk","night"])b.classList.toggle("tod-"+t,t===tod);
+ b.classList.toggle("wx-rain",!!(WXD&&WXD.current&&WXD.current.weather_code>=51));
+ const ls=Q("#lastsaid");if(ls)ls.classList.toggle("gone",!(Q("#lastUser").textContent||Q("#lastKaru").textContent)||now()-saidAt>30000)},1000);
+
+/* ---------- speaking + greeting ---------- */
+let atHome=[];
+async function maybeGreet(){
+ if(gv("greet")==="0"||!audioReady||now()-lastGreet<20*60*1000)return;
+ lastGreet=now();await loadPeople();
+ const h=new Date().getHours(),g=h<5?"Hello":h<12?"Good morning":h<18?"Good afternoon":"Good evening";
+ const names=atHome.length?", "+atHome.join(" and "):"";
+ if(window.piperSpeak)window.piperSpeak(g+names+"!")}
+
+/* ---------- camera: modes and server requests live in camctl.js (DashCam); here: the real camera, the chip, motion ---------- */
+const PAGE_VERSION="__PAGE_VERSION__";   // filled in by the server when it sends this page (reload handshake)
+window.KARU_HOME=__HOME_JSON__;   // names, time zone, place: config.json (config.py page())
+window.PERSONA=__PERSONA_JSON__;   // the assistant's name/aliases/wake words -- single source of truth, see persona.py
+let video,cctx,prev=null,level=0,hits=0,samp=null;
+const thr=()=>parseFloat(gv("thr")||"7");
+const MG=window.MotionGate({sustainMs:1500,gapMs:10000});
+function dashEvent(b){if(!tok())return;fetch("/dash/event",{method:"POST",headers:{"Content-Type":"application/json","X-Token":tok()},body:JSON.stringify(Object.assign({ts:now()},b))}).catch(()=>{})}
+function chip(v){v=v||DC.view();const c=Q("#camchip");
+ setText(c,"🎥 "+v.label+(v.on?" · "+level.toFixed(1):""));if(c.title!==v.label)c.title=v.label;
+ const bad=v.blocked||v.reloadNeeded?"var(--bad)":"";if(c.style.background!==bad){c.style.background=bad;c.style.color=bad?"#fff":""}
+ const live=!!(v.on||bad);c.classList.toggle("live",live);document.body.classList.toggle("camlive",!!v.on)}
+const DC=window.DashCam({version:PAGE_VERSION,store:{get:gv,set:sv},now,post:dashEvent,
+ getJSON:async p=>{const r=await fetch(p,{headers:{"X-Token":tok()}});return r.ok?r.json():null},
+ getUserMedia:()=>navigator.mediaDevices.getUserMedia({video:{width:{ideal:1280},height:{ideal:720},facingMode:"user"},audio:false}),   // ideal, not exact: degrades gracefully on a camera that can't do 720p; 320x240 was too small for face recognition to find a face at normal walking distance (see automations/README.md, Faces)
+ attach:async s=>{video=Q("#cam");video.srcObject=s;await video.play();
+  const c=document.createElement("canvas");c.width=32;c.height=24;cctx=c.getContext("2d",{willReadFrequently:true});
+  prev=null;MG.reset();clearInterval(samp);samp=setInterval(sample,250)},
+ detach:()=>{if(video)video.srcObject=null;clearInterval(samp);prev=null;level=0;hits=0;MG.reset()},   // DashCam stops the tracks
+ onChange:chip});
+const urlCam=new URLSearchParams(location.search).get("cam");
+if(urlCam)DC.setMode(urlCam);   // ?cam=auto|on|off (old: managed, always) — remembered
+function sample(){
+ if(!video||video.readyState<2||!cctx)return;
+ cctx.drawImage(video,0,0,32,24);const d=cctx.getImageData(0,0,32,24).data,g=new Float32Array(768);
+ for(let i=0;i<768;i++)g[i]=d[i*4]*.3+d[i*4+1]*.59+d[i*4+2]*.11;
+ if(prev){let s=0;for(let i=0;i<768;i++)s+=Math.abs(g[i]-prev[i]);level=level*.6+(s/768)*.4;
+  const above=level>thr();
+  if(above){hits++;if(hits>=3){lastActive=now();if(mode==="sleep")wake("motion")}}else hits=Math.max(0,hits-1);
+  if(MG.feed(above,now())){dashEvent({type:"motion",level:+level.toFixed(2),seconds:+(MG.sustained(now())/1000).toFixed(1)});   // 1.5 s sustained, at most one per 10 s
+   faceAttempt(0)}
+  chip()}
+ prev=g}
+Q("#camchip").onclick=()=>DC.tap();
+
+/* ---------- local face recognition: a short burst of still frames on motion, from the SAME camera stream ----------
+   (see faces.py). A person walking past is only in frame for 1-3 s, so this takes up to FACE_TRIES frames about
+   FACE_GAP_MS apart (around 2 s total) and stops at the first real match -- not just the first frame that has a
+   face in it, since one frame with a bad angle/motion blur scoring below the threshold used to end the whole
+   attempt early. Frames are captured at the camera's own resolution (no forced stretch), capped at FACE_MAX_DIM.
+   Privacy: a frame only ever leaves this function as one POST to this server's own /faces/identify and is never
+   stored here. The two-matching-frames-or-one-very-high-confidence confirmation (the "confirmed" field below) is
+   decided server-side (faces.py: one dashboard, so one streak there is enough) so it can be logged in one place;
+   this function just trusts it and only pushes the "face" event once confirmed. */
+const FACE_TRIES=5,FACE_GAP_MS=500,FACE_MAX_DIM=960;
+let FACE={enabled:false},faceBusy=false;
+async function loadFaceSettings(){
+ if(!tok())return;
+ try{const r=await fetch("/faces/settings",{headers:{"X-Token":tok()}});if(r.ok)FACE=await r.json()}catch(e){}
+ const c=Q("#facechip");if(c)c.hidden=!FACE.enabled}
+loadFaceSettings();setInterval(loadFaceSettings,30000);
+function faceAttempt(n){
+ if(!FACE.enabled||faceBusy||!video||video.readyState<2)return;
+ faceBusy=true;
+ const vw=video.videoWidth||640,vh=video.videoHeight||480,s=Math.min(1,FACE_MAX_DIM/Math.max(vw,vh));
+ const c=document.createElement("canvas");c.width=Math.round(vw*s);c.height=Math.round(vh*s);
+ c.getContext("2d").drawImage(video,0,0,c.width,c.height);
+ c.toBlob(blob=>{
+  if(!blob){faceBusy=false;return}
+  fetch("/faces/identify",{method:"POST",headers:{"X-Token":tok()},body:blob}).then(async r=>{
+   faceBusy=false;
+   if(!r.ok)return;
+   const j=await r.json();
+   if(j.name&&j.name!=="unknown"){if(j.confirmed)dashEvent({type:"face",who:j.name,score:j.score});return}   // a real match (confirmed or not): stop here, don't keep capturing
+   if(n<FACE_TRIES-1)setTimeout(()=>faceAttempt(n+1),FACE_GAP_MS)   // no face, or "unknown": try again -- they're probably still walking past
+  }).catch(()=>{faceBusy=false})},"image/jpeg",0.85)}
+function camApply(){if(Q("#start").classList.contains("gone"))DC.tick()}
+setInterval(camApply,1000);
+Q("#sndchip").onclick=()=>{const on=gv("greet")==="0";sv("greet",on?"1":"0");Q("#sndchip").textContent=on?"🔊":"🔇"};
+Q("#fschip").onclick=()=>{try{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()}catch(e){}};
+const MODE_HINT={auto:"Auto: on when an automation asks (e.g. the morning greeting). A tap on 🎥 holds it for 15 min.",
+ on:"On: always watching for motion.",off:"Off: the camera never starts, not even for automations."};
+function paintMode(){Q("#cammode").querySelectorAll("button").forEach(b=>{const sel=b.dataset.m===DC.mode;b.setAttribute("aria-checked",sel?"true":"false");
+ b.setAttribute("role","radio");b.style.background=sel?"var(--acc)":"";b.style.color=sel?"var(--acc2)":"";b.style.fontWeight=sel?"700":""});
+ Q("#cammodehint").textContent=MODE_HINT[DC.mode]}
+Q("#cammode").querySelectorAll("button").forEach(b=>b.onclick=()=>{DC.setMode(b.dataset.m);paintMode()});
+Q("#setchip").onclick=()=>{Q("#thr").value=thr();paintMode();Q("#thrv").textContent="Now: "+thr()+"  (the number next to 🎥 is the live motion level)";Q("#set").showModal()};
+Q("#thr").oninput=e=>{sv("thr",e.target.value);Q("#thrv").textContent="Now: "+e.target.value};
+// a 6-digit pairing code (made on the owner's /users/page) instead of a token: the dashboard gets Home's own token
+async function tokenFrom(v){v=v.replace(/\s+/g,"");if(!/^\d{6}$/.test(v))return v;
+ const r=await fetch("/users/pair",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code:v})});
+ if(!r.ok){alert("That pairing code didn't work: "+((await r.json().catch(()=>({}))).detail||r.status));return""}
+ return (await r.json()).token}
+// who this screen is signed in as (users.py: the dashboard should be Home)
+async function whoami(){if(!tok())return;try{const r=await fetch("/users/me",{headers:{"X-Token":tok()}});
+ const w=Q("#whoami");if(!r.ok){if(w)w.textContent="The saved token isn't accepted any more.";return}
+ const me=await r.json();if(w)w.textContent="Signed in as "+me.name+(me.id==="home"?" (the dashboard).":me.id==="owner"?": this screen uses the owner's own token; pair it as Home on /users/page.":".");
+ if(!audioReady)Q("#stok").placeholder="Token saved ("+me.name+"). Just press Start."}catch(e){}}
+whoami();
+Q("#setsave").onclick=async()=>{const v=await tokenFrom(Q("#stok2").value.trim());if(v){sv("tok",v);location.reload()}};
+Q("#save").onclick=()=>{const v=Q("#tok").value.trim();if(v){sv("tok",v);location.reload()}};
+Q("#sndchip").textContent=gv("greet")==="0"?"🔇":"🔊";
+
+/* ---------- keep the screen on ---------- */
+let lock=null;
+async function getLock(){try{if(navigator.wakeLock)lock=await navigator.wakeLock.request("screen")}catch(e){}}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)getLock()});
+
+/* ---------- weather ---------- */
+const WX=c=>c===0?"☀️":c<=2?"🌤️":c===3?"☁️":c<=48?"🌫️":c<=57?"🌦️":c<=67?"🌧️":c<=77?"❄️":c<=82?"🌦️":c<=86?"🌨️":"⛈️";
+let WXD=null,wxDay=null,wxT=0;
+const WXT=c=>c===0?"clear":c<=2?"partly cloudy":c===3?"cloudy":c<=48?"fog":c<=57?"drizzle":c<=67?"rain":c<=77?"snow":c<=82?"showers":c<=86?"snow showers":"thunderstorms";
+const wxName=(t,i)=>i===0?"Today":i===1?"Tomorrow":new Date(t+"T12:00:00Z").toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"short",timeZone:"UTC"});
+function wxDetail(day){   // day: index to highlight (1 = tomorrow), or null to close
+ let box=Q("#wxdetail");clearTimeout(wxT);
+ if(day===null||!WXD){if(box)box.remove();wxDay=null;return}
+ wxDay=day;if(!box){box=document.createElement("div");box.id="wxdetail";Q("#wxpanel").appendChild(box)}
+ box.textContent="";const h=document.createElement("h4");h.textContent="Forecast";box.appendChild(h);
+ const y=WXD.daily;y.time.forEach((t,i)=>{const r=document.createElement("div");r.className="wd"+(i===day?" hl":"");
+  const ic=document.createElement("div");ic.className="wi";ic.textContent=WX(y.weather_code[i]);
+  const tx=document.createElement("div");tx.textContent=`${wxName(t,i)}: ${WXT(y.weather_code[i])}, ${Math.round(y.temperature_2m_max[i])}° / ${Math.round(y.temperature_2m_min[i])}°`;
+  const sm=document.createElement("small");sm.textContent=`${y.precipitation_probability_max[i]??0}% chance of rain`;tx.appendChild(sm);
+  r.append(ic,tx);box.appendChild(r)});
+ wxT=setTimeout(()=>wxDetail(null),120000)}
+async function loadWeather(){try{const j=await (await fetch("/dash/weather")).json(),y=j.daily;WXD=j;if(wxDay!==null)wxDetail(wxDay);
+ Q("#wnow").innerHTML=`${WX(j.current.weather_code)} <b>${Math.round(j.current.temperature_2m)}°</b>`;
+ Q("#wtoday").innerHTML=`${WXT(y.weather_code[0])}<br>↑${Math.round(y.temperature_2m_max[0])}° ↓${Math.round(y.temperature_2m_min[0])}° · 💧${y.precipitation_probability_max[0]??0}%`;
+ Q("#wdays").innerHTML=y.time.map((t,i)=>`<div><div>${i?new Date(t+"T12:00").toLocaleDateString([],{weekday:"short"}):"Today"}</div><div class="wi">${WX(y.weather_code[i])}</div><div><b>${Math.round(y.temperature_2m_max[i])}°</b> <span class="mut">${Math.round(y.temperature_2m_min[i])}°</span></div><div class="mut">💧${y.precipitation_probability_max[i]??0}%</div></div>`).join("")}catch(e){}}
+
+/* ---------- who's home (small cards) + the family map (only when asked) ---------- */
+let map=null,marks=[],mapPts=[],PEOPLE=null,mapOpen=false,mapT=0;
+const NAMES=(window.KARU_HOME||{}).names||{};   // Home Assistant's person names -> what the dashboard shows and Karu says (panel, map, greeting, village.js)
+const MAP_OPEN_MS=120000;   // the map closes itself after 2 minutes
+function whereText(p){if(p.home)return"home";const s=String(p.state||"");
+ return s&&s!=="not_home"&&s!=="unknown"?s.replace(/_/g," "):p.lat!=null?"away":"unknown"}
+function paintWho(j){const box=Q("#who");box.textContent="";
+ if(!j.people.length){box.innerHTML='<div class="empty">No one tracked yet</div>';return}
+ j.people.forEach(p=>{const r=document.createElement("div");r.className="person"+(p.home?" in":"");
+  const av=document.createElement("div");av.className="av";av.textContent=p.name.slice(0,1).toUpperCase();
+  const t=document.createElement("div"),n=document.createElement("div"),st=document.createElement("div");
+  n.className="pn";n.textContent=p.name;st.className="ps";st.textContent=whereText(p);t.append(n,st);r.append(av,t);box.appendChild(r)})}
+async function loadPeople(){
+ try{const r=await fetch("/dash/people",{headers:{"X-Token":tok()}});
+  if(r.status===401){Q("#mapmsg").textContent="Enter your token (⚙︎)";Q("#who").innerHTML='<div class="empty">Enter your token (⚙︎)</div>';return}
+  const j=await r.json();
+  if(j.error){const m=j.error==="no_ha_token"?"Connect Home Assistant to show the family":"Home Assistant: "+j.error;Q("#mapmsg").textContent=m;setText(Q("#who"),m);return}
+  j.people.forEach(p=>{p.name=NAMES[p.name]||p.name});
+  Q("#mapmsg").textContent="";atHome=j.people.filter(p=>p.home).map(p=>p.name);PEOPLE=j;paintWho(j);
+  dispatchEvent(new CustomEvent("dash-people",{detail:j}));   // village.js: the avatars on Karu's stage
+  if(mapOpen)drawMap()}catch(e){}}
+function showMap(o){clearTimeout(mapT);mapOpen=!!o;document.body.classList.toggle("mapopen",mapOpen);
+ if(mapOpen){interact();setTimeout(()=>{drawMap();if(map)map.invalidateSize()},380);mapT=setTimeout(()=>showMap(false),MAP_OPEN_MS)}
+ window.dispatchEvent(new Event("resize"))}
+Q("#who").onclick=()=>showMap(!mapOpen);
+const OVERLAYS=["navopen","playeropen","libopen","autoopen","ytwopen","calopen"],otherOpen=()=>OVERLAYS.some(c=>document.body.classList.contains(c));
+new MutationObserver(()=>{if(mapOpen&&otherOpen())showMap(false)}).observe(document.body,{attributes:true,attributeFilter:["class"]});   // one overlay at a time
+Q("#mapclose").onclick=()=>showMap(false);
+function drawMap(){const j=PEOPLE;
+ try{if(!window.L||!j)return;
+  if(!map){map=L.map("map",{zoomControl:false}).setView([j.home.lat,j.home.lon],13);
+   L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(map);setTimeout(()=>map.invalidateSize(),300)}
+  marks.forEach(m=>m.remove());marks=[];const pts=[[j.home.lat,j.home.lon]];
+  const icon=h=>L.divIcon({className:"",html:h,iconSize:[36,36],iconAnchor:[18,18]});
+  marks.push(L.marker(pts[0],{icon:icon('<div class="pin h">🏠</div>')}).addTo(map));
+  j.people.forEach(p=>{if(p.lat==null)return;pts.push([p.lat,p.lon]);
+   if(p.acc>0)marks.push(L.circle([p.lat,p.lon],{radius:Math.min(p.acc,3000),color:"#60a5fa",weight:1,fillColor:"#60a5fa",fillOpacity:.08,interactive:false}).addTo(map));
+   marks.push(L.marker([p.lat,p.lon],{icon:icon(`<div class="pin ${p.home?"in":""}">${esc(p.name.slice(0,1).toUpperCase())}</div>`)}).bindTooltip(p.name+(p.home?" (home)":"")+(p.acc?` · accurate to ${Math.round(p.acc)}m`:"")).addTo(map))});
+  mapPts=pts;map.fitBounds(pts,{padding:[50,50],maxZoom:15})}catch(e){}}
+function mapCtl(c){if(!map)return false;
+ if(c==="zoom_in")map.zoomIn();else if(c==="zoom_out")map.zoomOut();
+ else if(c==="home"&&mapPts[0])map.setView(mapPts[0],16);else if(c==="everyone"&&mapPts.length)map.fitBounds(mapPts,{padding:[50,50],maxZoom:15});
+ return true}
+
+/* ---------- today: coming up on the calendar (agenda.py, next 7 days) and the shared lists (lists.py) ---------- */
+const TODAY_MAX=6,SOON_MAX=4;
+const soonDay=(d,t)=>{const n=Math.round((new Date(d)-new Date(t))/864e5);return n===0?"Today":n===1?"Tomorrow":new Date(d+"T12:00").toLocaleDateString("en-GB",{weekday:"short"})};
+window.loadToday=loadToday;
+async function loadToday(){
+ try{const [r,a]=await Promise.all([fetch("/lists",{headers:{"X-Token":tok()}}),fetch("/agenda?days=7",{headers:{"X-Token":tok()}}).catch(()=>null)]);if(!r.ok)return;
+  const L2=(await r.json()).lists||{},box=Q("#today"),names=Object.keys(L2).sort((a,b)=>a==="shopping"?-1:b==="shopping"?1:a.localeCompare(b));
+  const ag=a&&a.ok?await a.json():null,soon=ag?ag.events:[];
+  box.textContent="";
+  const tap=(h,f)=>{h.style.cursor="pointer";h.setAttribute("role","button");h.onclick=e=>{e.stopPropagation();f()}};   // dashx.js: the calendar, the lists
+  if(soon.length){const h=document.createElement("div");h.className="lname";h.textContent="📅 coming up";tap(h,()=>window.openCal&&window.openCal());box.appendChild(h);
+   const ul=document.createElement("ul");ul.className="soon";
+   soon.slice(0,SOON_MAX).forEach(e=>{const li=document.createElement("li"),b=document.createElement("b");b.textContent=soonDay(e.day,ag.today)+(e.time?" "+e.time:"");
+    li.append(b," "+e.title);ul.appendChild(li)});box.appendChild(ul);
+   if(soon.length>SOON_MAX){const m=document.createElement("div");m.className="more";m.textContent="+"+(soon.length-SOON_MAX)+" more this week";box.appendChild(m)}}
+  if(!names.length){if(!soon.length)box.innerHTML='<div class="empty">Nothing on the lists. Say “add milk to the shopping list”.</div>';return}
+  for(const n of names)L2[n]=L2[n].filter(i=>!i.done);   // ticked off by hand: only in the Lists view until cleared
+  let left=TODAY_MAX-Math.min(soon.length,SOON_MAX);
+  names.forEach(n=>{const it=L2[n],h=document.createElement("div");h.className="lname";h.textContent=(n==="shopping"?"🛒 ":n==="todo"?"✅ ":"📝 ")+n+(it.length?" ("+it.length+")":" · empty");tap(h,()=>window.openLists&&window.openLists(n));box.appendChild(h);
+   const ul=document.createElement("ul");ul.style.cursor="pointer";ul.onclick=()=>window.openLists&&window.openLists(n);it.slice(0,Math.max(0,left)).forEach(i=>{const li=document.createElement("li");li.textContent=i.text;ul.appendChild(li)});
+   left-=it.length;box.appendChild(ul);
+   if(left<0&&it.length>0&&ul.children.length<it.length){const m=document.createElement("div");m.className="more";m.textContent="+"+(it.length-ul.children.length)+" more";box.appendChild(m)}})}catch(e){}}
+
+/* ---------- chat (same component as the app) + Karu's reactions ---------- */
+if(!gv("chatSpeak"))sv("chatSpeak","1");
+window.chatMount();
+const ps=window.piperSpeak;
+let muted=gv("flickMute")==="1";
+if(ps)window.piperSpeak=async t=>{if(muted)return;speaking=true;mVol();try{await ps(t)}finally{speaking=false;mVol();lastActive=now()}};
+let recording=false,recApp=false,wakeOn=false;
+const lastOf=sel=>{const a=document.querySelectorAll(sel);return a.length?a[a.length-1].textContent.trim():""};
+let saidAt=0,saidSig="";   // the caption bubble fades 30 s after the last change
+new MutationObserver(()=>{const b=Q("#chSend");busy=!!b&&b.textContent.trim()==="■";if(busy||speaking)lastActive=now();
+ const m=Q("#chMic"),r=!!m&&m.textContent.trim()==="⏹";if(r!==recording){recording=r;mVol()}
+ const lu=lastOf("#chMsgs .cb.user"),lk=lastOf("#chMsgs .cb.assistant");if(lu+"|"+lk!==saidSig){saidSig=lu+"|"+lk;saidAt=now()}
+ setText(Q("#lastUser"),lu);setText(Q("#lastKaru"),lk)}).observe(Q("#composer"),{subtree:true,childList:true,characterData:true});
+
+/* ---------- music: the server holds the player state (music.py); Karu Music plays it, in a window that stays loaded
+   (shell.js; karumusic-house.js is its side). This card is a remote: the state from /music/state, the time from that window. ---------- */
+const KM=()=>(window.Shell&&window.Shell.music())||null;   // karumusic-house.js's hooks, once the window runs
+const kmAu=()=>{const k=KM();return k?k.audio:null};
+let M={rev:-1,volume:60},mKey="",mDrag=false;
+const fmt=x=>isFinite(x)&&x>0?Math.floor(x/60)+":"+String(Math.floor(x%60)).padStart(2,"0"):"";
+function mVol(){const k=KM();if(k)k.duck(speaking||recording||recApp||wakeOn||callSt?0.2:1)}   // quieter while Karu speaks or listens
+try{localStorage.profile="home"}catch(e){}   // the dashboard is the "home" profile: its likes, skips and downgrades are home's
+async function mCmd(b){try{const r=await fetch("/music/cmd",{method:"POST",headers:{"Content-Type":"application/json","X-Token":tok(),"X-Profile":"home"},body:JSON.stringify(b)});
+ if(r.ok)mApply((await r.json()).state);const k=KM();if(k)k.poll()}catch(e){}}   // the speaker follows at once, not at its next poll
+async function mPoll(){if(audioReady&&window.Shell&&!KM())window.Shell.ensureMusic();   // the speaker went away (a reload of it): back
+ try{const r=await fetch("/music/state",{headers:{"X-Token":tok()}});if(r.ok)mApply(await r.json())}catch(e){}}
+function mApply(s){if(s.rev<M.rev&&s.boot===M.boot)return;   // a slower, older response
+ M=s;const t=s.track;Q("#music").classList.toggle("idle",!t);
+ Q("#mtitle").textContent=t?t.title:"Nothing playing";Q("#msrc").textContent=t?s.source||"":"";
+ Q("#martist").textContent=t?[t.artist,t.album].filter(Boolean).join(" · "):"Say “play” and an artist, album or genre";
+ const cv=Q("#mcov"),cid=t&&t.coverUrl?t.cover:"";
+ if(cv.dataset.c!==cid){cv.dataset.c=cid;cv.innerHTML=cid?`<img src="${esc(t.coverUrl)}" alt="" onerror="this.remove()">`:"♪"}
+ Q("#mplay").textContent=s.playing?"⏸":"▶";Q("#mlike").textContent=t&&t.liked?"♥":"♡";Q("#mlike").classList.toggle("on",!!(t&&t.liked));if(!mDrag)Q("#mvol").value=s.volume;
+ mKey=t?s.seq+":"+t.id:"";mVol();mProg()}
+function mProg(){const a=kmAu(),d=a?a.duration:NaN,c=a?a.currentTime:0,w=(isFinite(d)&&d>0?(c/d*100).toFixed(1):0)+"%",b=Q("#mprog b");if(b.style.width!==w)b.style.width=w;
+ setText(Q("#mcur"),mKey?fmt(c)||"0:00":"");setText(Q("#mdur"),mKey?fmt(d||(M.track&&M.track.duration)):"")}
+setInterval(()=>{if(mKey&&!document.hidden)mProg()},1000);
+setInterval(()=>{const a=kmAu();if(a&&!a.paused)lastActive=now()},5000);   // music playing keeps the screen awake
+Q("#mplay").onclick=()=>mCmd({cmd:"toggle"});
+Q("#mnext").onclick=()=>mCmd({cmd:"next"});
+Q("#mlike").onclick=()=>mCmd({cmd:"love"});Q("#mdown").onclick=()=>mCmd({cmd:"down"});
+const mPrev=()=>{const a=kmAu();if(a&&a.currentTime>5)a.currentTime=0;else mCmd({cmd:"prev"})};
+Q("#mprev").onclick=mPrev;
+Q("#mshuf").onclick=()=>mCmd({cmd:"shuffle"});
+Q("#mprog").onclick=e=>{const a=kmAu(),d=a&&a.duration;if(!isFinite(d))return;const r=e.currentTarget.getBoundingClientRect();a.currentTime=d*(e.clientX-r.left)/r.width};
+Q("#mvol").oninput=e=>{mDrag=true;M.volume=+e.target.value};
+Q("#mvol").onchange=e=>{mDrag=false;mCmd({cmd:"volume",value:+e.target.value})};
+const mOpen=()=>{if(window.openPlayer)window.openPlayer()};   // Karu Music's player, in its window (dashx.js)
+Q("#mexp").onclick=mOpen;Q("#mcov").onclick=mOpen;Q("#mtitle").onclick=mOpen;
+Q("#mlib").onclick=()=>{if(window.openLibrary)window.openLibrary()};
+mPoll();setInterval(mPoll,1500);
+
+/* ---------- apps: shell.js shows them in windows over the home screen (the old assistant page is now its Chat, Research, ... apps) ---------- */
+let sw=null;
+const appShown=()=>!!(window.Shell&&window.Shell.shown);
+function openApp(){if(window.Shell)window.Shell.open("chat");interact()}
+function closeApp(){if(window.Shell)window.Shell.home();lastActive=now()}
+Q("#appchip").onclick=openApp;
+// swipe right anywhere on the home screen except the map and form controls: all apps
+const noSwipe=el=>!Q("#start").classList.contains("gone")||!!(el.closest&&el.closest("#map,input,textarea,select,dialog,#mprog,#osbar,#launcher"));
+document.addEventListener("touchstart",e=>{const t=e.touches[0];sw=!appShown()&&e.touches.length===1&&!noSwipe(e.target)?{x:t.clientX,y:t.clientY,t:now()}:null},{passive:true});
+document.addEventListener("touchend",e=>{if(!sw)return;const t=e.changedTouches[0],dx=t.clientX-sw.x,dy=Math.abs(t.clientY-sw.y);
+ if(dx>90&&dy<dx*.6&&now()-sw.t<900&&window.Shell)window.Shell.launcher(true);sw=null},{passive:true});
+// an app on this server (same origin) that speaks or records ducks the music too: wrap its functions (shell.js calls this on load)
+function adoptFrame(f){try{const w=f.contentWindow,p=w.piperSpeak;
+ if(p&&!p.ducks){const q=async t=>{speaking=true;mVol();try{await p(t)}finally{speaking=false;mVol();lastActive=now()}};q.ducks=1;w.piperSpeak=q}
+ const c=w.document.getElementById("composer");if(!c)return;
+ new w.MutationObserver(()=>{const m=w.document.querySelector("#chMic"),r=!!m&&m.textContent.trim()==="⏹";if(r!==recApp){recApp=r;mVol()}})
+  .observe(c,{subtree:true,childList:true,characterData:true})}catch(e){}}
+
+/* ---------- hooks for wake.js (the "hey Flick" wake word) ---------- */
+window.DASH={get speaking(){return speaking},get awake(){return mode==="awake"&&Q("#start").classList.contains("gone")},
+ get recording(){return recording||recApp},people:()=>atHome.slice(),
+ excite(ms){excitedUntil=now()+(ms||3000);lastActive=now()},
+ call(s){callSt=s||"";mVol();lastActive=now();if(s&&mode==="sleep"&&window.DASH.wake)window.DASH.wake()},touch(){lastActive=now()},duck(v){wakeOn=!!v;mVol()},
+ wake(){interact()},mapResize(){if(map)setTimeout(()=>map.invalidateSize(),50)},
+ get audio(){return kmAu()},music:()=>M,mcmd:b=>mCmd(b),mprev:mPrev,   // audio: Karu Music's element (karu.js dances to it)
+ volume(v,commit){M.volume=v;Q("#mvol").value=v;if(commit)mCmd({cmd:"volume",value:v})},
+ // screen control (dashx.js registers these as voice actions)
+ get mode(){return mode},get fox(){return now()<napUntil?"napping":now()<excitedUntil?"excited":now()<impatientUntil?"playing":speaking?"speaking":mode==="sleep"?"asleep":musicOn()||now()<danceUntil?"dancing":"awake"},
+ foxCtl(c){lastActive=now();if(c==="nap"){napUntil=now()+60000;excitedUntil=0;impatientUntil=0;danceUntil=0}else if(c==="wake"){napUntil=0;excitedUntil=now()+3000}
+  else if(c==="play"){napUntil=0;impatientUntil=now()+8000}else if(c==="excited"){napUntil=0;excitedUntil=now()+5000}
+  else if(c==="dance"){napUntil=0;impatientUntil=0;excitedUntil=0;danceUntil=now()+20000}},
+ mapCtl,get mapReady(){return !!map},get mapOpen(){return mapOpen},showMap,mapInfo(){return map?{zoom:map.getZoom(),people:Math.max(0,mapPts.length-1)}:null},
+ weatherDetail:wxDetail,get weatherShown(){return wxDay},get weatherReady(){return !!WXD},
+ get appOpen(){return appShown()},app(o){o?openApp():closeApp()},adoptFrame,
+ get fullscreen(){return !!document.fullscreenElement},setFullscreen(o){try{o?document.documentElement.requestFullscreen():document.exitFullscreen()}catch(e){}},
+ get muted(){return muted},mute(o){muted=!!o;sv("flickMute",o?"1":"0");if(o&&window.piperStop)window.piperStop()},
+ sleepScreen(){sleep()},
+ // dashboard channel (dashx.js): server camera commands and the current camera picture
+ camera(p){DC.server(p)},camSync:()=>DC.sync(),fromInbox:d=>DC.fromInbox(d),get camera(){return DC.view()},pageVersion:PAGE_VERSION};
+
+/* ---------- start ---------- */
+function begin(){
+ audioReady=true;Q("#start").classList.add("gone");
+ getLock();if(window.Shell)window.Shell.ensureMusic();mPoll();DC.begin();dashEvent({type:"connected"});   // a (re)load starts with the camera off, then resumes the server's request
+ mode="sleep";wake("start");loadWeather();loadPeople();loadToday()}
+Q("#startbtn").onclick=async()=>{
+ const t=await tokenFrom(Q("#stok").value.trim());if(t)sv("tok",t);
+ try{await document.documentElement.requestFullscreen()}catch(e){}
+ begin()};
+setInterval(()=>{if(audioReady)dashEvent({type:"connected"})},30000);   // DashCam re-reports the camera every 30 s itself
+// ?autostart=1: skip the Start overlay when sound and (unless the camera mode is off) the camera are already allowed
+const SILENT="data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQIAAACAgA==";
+async function canAutostart(){
+ if(!tok())return false;
+ if(DC.mode!=="off"){try{if((await navigator.permissions.query({name:"camera"})).state!=="granted")return false}catch(e){return false}}
+ try{if(navigator.getAutoplayPolicy)return navigator.getAutoplayPolicy("mediaelement")==="allowed";
+  const a=new Audio(SILENT);a.volume=0;await a.play();a.pause();return true}catch(e){return false}}
+if(new URLSearchParams(location.search).get("autostart")==="1")canAutostart().then(ok=>{if(ok)begin();
+ else if(tok())Q("#stok").placeholder="Autostart needs sound and camera permission. Press Start."}).catch(()=>{});
+if(tok())Q("#stok").placeholder="Token saved. Just press Start.";
+sleep();tick();
+setInterval(loadWeather,1800000);setInterval(loadPeople,30000);setInterval(loadToday,20000);
+Q("#wxpanel").onclick=()=>wxDetail(wxDay===null?0:null);
+})();
+</script>
+<script src="/wake.js"></script>
+<script src="/call.js"></script>
+<script src="/autoview.js"></script>
+<script src="/sky.js"></script>
+<script src="/scene.js"></script>
+<script src="/karustage.js"></script>
+<script src="/village.js"></script>
+<script src="/dashx.js"></script>
+<script src="/shell.js"></script></body></html>

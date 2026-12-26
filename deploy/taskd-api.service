@@ -1,0 +1,18 @@
+# Karu's server: pages, voice, music, Karu-tube. install.sh fills in @USER@ and @ROOT@.
+[Unit]
+Description=Karu API
+After=network-online.target ollama.service
+Wants=network-online.target
+
+[Service]
+# (--no-proxy-headers: Karu reads X-Forwarded-For itself, to tell the internet from home; uvicorn must not rewrite it)
+User=@USER@
+WorkingDirectory=@ROOT@/taskd
+ExecStart=@ROOT@/venv/bin/uvicorn api:app --host 127.0.0.1 --port 8700 --no-proxy-headers
+Environment=PYTHONUNBUFFERED=1
+Restart=always
+RestartSec=3
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f1115"><title>Assistant</title>
+<style>
+:root{--bg:#f4f5f7;--card:#fff;--tx:#14171c;--mut:#6b7280;--line:#e5e7eb;--acc:#e8590c;--acc2:#fff;--ok:#16a34a;--bad:#dc2626;--run:#2563eb;--chip:#eef0f3}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1115;--card:#171a21;--tx:#e8eaee;--mut:#8b93a1;--line:#262b35;--acc:#ff8a3d;--acc2:#1a1208;--ok:#4ade80;--bad:#f87171;--run:#60a5fa;--chip:#222733}}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding-bottom:env(safe-area-inset-bottom)}
+header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:10px 14px 0}
+.top{display:flex;align-items:center;justify-content:space-between;max-width:680px;margin:0 auto}
+h1{font-size:18px;margin:0;letter-spacing:.2px}
+.gear{background:none;border:0;color:var(--mut);font-size:20px;padding:6px;cursor:pointer}
+nav{display:flex;gap:6px;overflow-x:auto;max-width:680px;margin:8px auto 0;scrollbar-width:none}
+nav::-webkit-scrollbar{display:none}
+nav button{flex:none;background:none;border:0;border-bottom:3px solid transparent;color:var(--mut);font:inherit;font-weight:600;padding:8px 12px;cursor:pointer;white-space:nowrap}
+nav button.on{color:var(--tx);border-color:var(--acc)}
+main{max-width:680px;margin:0 auto;padding:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+.hint{color:var(--mut);font-size:14px;margin:0 0 10px}
+textarea{width:100%;background:var(--bg);color:var(--tx);border:1px solid var(--line);border-radius:12px;padding:12px;font:inherit;resize:vertical;min-height:84px}
+textarea:focus,input:focus{outline:2px solid var(--acc);outline-offset:1px}
+.row{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}
+.seg{display:inline-flex;background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:3px}
+.seg button{border:0;background:none;color:var(--mut);font:inherit;font-size:14px;padding:6px 12px;border-radius:999px;cursor:pointer}
+.seg button.on{background:var(--acc);color:var(--acc2);font-weight:600}
+.go{margin-left:auto;background:var(--acc);color:var(--acc2);border:0;border-radius:999px;font:inherit;font-weight:700;padding:10px 20px;cursor:pointer}
+.go:disabled{opacity:.5}
+.ex{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.ex button{background:var(--chip);color:var(--tx);border:0;border-radius:999px;font:inherit;font-size:13px;padding:6px 10px;cursor:pointer;text-align:left}
+.t .q{font-weight:650;margin:0 0 6px;overflow-wrap:anywhere}
+.meta{display:flex;gap:8px;align-items:center;color:var(--mut);font-size:13px;flex-wrap:wrap}
+.pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700;background:var(--chip)}
+.pill i{width:8px;height:8px;border-radius:50%;background:var(--mut)}
+.pill.running{color:var(--run)}.pill.running i{background:var(--run);animation:p 1.1s infinite}
+.pill.done{color:var(--ok)}.pill.done i{background:var(--ok)}
+.pill.failed{color:var(--bad)}.pill.failed i{background:var(--bad)}
+@keyframes p{50%{opacity:.25;transform:scale(.7)}}
+.prog{margin-top:8px;font-size:14px;color:var(--run)}
+.bar{height:3px;border-radius:3px;background:var(--chip);overflow:hidden;margin-top:8px}
+.bar b{display:block;height:100%;width:40%;background:var(--run);animation:s 1.4s infinite ease-in-out}
+@keyframes s{0%{margin-left:-40%}100%{margin-left:100%}}
+.ans{margin-top:10px;border-top:1px solid var(--line);padding-top:10px;overflow-wrap:anywhere}
+.ans p{margin:0 0 8px}.ans ul{margin:0 0 8px;padding-left:20px}.ans li{margin:2px 0}
+.src{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.src a{background:var(--chip);color:var(--tx);text-decoration:none;font-size:13px;border-radius:999px;padding:5px 10px;border:1px solid var(--line)}
+.err{color:var(--bad);font-size:13px;white-space:pre-wrap;margin-top:8px;overflow-wrap:anywhere}
+details summary{cursor:pointer;color:var(--acc);font-weight:600;font-size:14px;margin-top:8px}
+.empty{text-align:center;color:var(--mut);padding:30px 10px}
+dialog{border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--tx);width:min(92vw,420px);padding:16px}
+dialog::backdrop{background:#0008}
+input{width:100%;background:var(--bg);color:var(--tx);border:1px solid var(--line);border-radius:12px;padding:12px;font:inherit}
+label{font-size:13px;color:var(--mut);display:block;margin:0 0 6px}
+:root.dk{--bg:#0f1115;--card:#171a21;--tx:#e8eaee;--mut:#8b93a1;--line:#262b35;--acc:#ff8a3d;--acc2:#1a1208;--ok:#4ade80;--bad:#f87171;--run:#60a5fa;--chip:#222733;color-scheme:dark}   /* inside the (always dark) dashboard */
+body.only nav{display:none}body.only header{padding-bottom:10px}
+body.only.framed header{display:none}body.only.framed .chmsgs{height:calc(100dvh - 200px)}body.only.framed main{max-width:none;padding-top:14px}   /* in a dashboard window the window has its own title bar */
+</style></head><body>
+<header><div class="top"><button class="mpill" id="home" hidden style="margin:0 8px 0 0">🏠 Dashboard</button><h1>🐻 Assistant</h1><button class="mpill" id="mpill" aria-label="Loaded models">…</button><button class="gear" id="gear" aria-label="Settings">⚙︎</button></div><nav id="tabs"></nav></header>
+<main><div id="composer"></div><div id="list"></div></main>
+<dialog id="dlg"><form method="dialog">
+<label for="tok">Access token</label><input id="tok" type="password" autocomplete="off" placeholder="Paste token">
+<p class="hint" id="tokmsg" style="margin-top:8px">Stored only in this browser. Viewing tasks needs no token; starting them does.</p>
+<p class="hint" id="phoneapp" hidden style="margin-top:12px">📱 Karu phone app: <a href="/phone/karu.apk">1. Download</a> · <a id="phonesetup" href="#">2. Set it up</a> (fills in this address and token)</p>
+<div class="row"><button class="go" id="save" value="ok">Save</button></div></form></dialog>
+<script src="/chat.js"></script>
+<script src="/agents.js"></script>
+<script src="/voice.js"></script>
+<script src="/library.js"></script>
+<script src="/music.js"></script>
+<script src="/youtube.js"></script>
+<script src="/faces.js"></script>
+<script src="/autoview.js"></script>
+<script>
+const $=s=>document.querySelector(s);
+let agents=[],cur=null,model="",last="",open=new Set();
+const tok=()=>{try{return localStorage.tok||""}catch(e){return""}};
+const esc=s=>(s||"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function md(s){s=esc(s).replace(/\*\*(.+?)\*\*/g,"<b>$1</b>");const o=[];let ul=false;
+ for(const l of s.split("\n")){const m=l.match(/^\s*[-*\u2022]\s+(.*)/);
+  if(m){if(!ul){o.push("<ul>");ul=true}o.push("<li>"+m[1]+"</li>")}
+  else{if(ul){o.push("</ul>");ul=false}if(l.trim())o.push("<p>"+l+"</p>")}}
+ if(ul)o.push("</ul>");return o.join("")}
+function dur(s){s=Math.max(0,Math.round(s));return s<60?s+"s":Math.floor(s/60)+"m "+(s%60)+"s"}
+function ago(t){const s=Date.now()/1000-t;return s<60?"just now":s<3600?Math.floor(s/60)+"m ago":s<86400?Math.floor(s/3600)+"h ago":Math.floor(s/86400)+"d ago"}
+function host(u){try{return new URL(u).hostname.replace(/^www\./,"")}catch(e){return u}}
+function tabs(){$("#tabs").innerHTML=agents.map(a=>`<button class="${a.id===cur.id?"on":""}" data-id="${a.id}">${a.icon} ${esc(a.name)}</button>`).join("");
+ document.querySelectorAll("#tabs button").forEach(b=>b.onclick=()=>{cur=agents.find(a=>a.id===b.dataset.id);model="";last="";tabs();composer();load()})}
+function composer(){const c=$("#composer");
+ if(cur.id==="chat"){window.chatMount();return}
+ if(cur.id==="music"){window.musicMount();return}
+ if(cur.id==="youtube"){window.youtubeMount();return}
+ if(cur.id==="faces"){window.facesMount();return}
+ if(cur.id==="automations"){$("#list").textContent="";c.textContent="";const box=document.createElement("div");box.style.cssText="height:calc(100dvh - 140px);min-height:420px;border:1px solid var(--line);border-radius:16px;background:var(--card);overflow:hidden";
+  c.appendChild(box);if(window.autoTab)window.autoTab.clear();window.autoTab=window.AutoView(box,{});window.autoTab.show();return}
+ if(window.autoTab){window.autoTab.clear();window.autoTab=null}
+ if(!model)model=cur.defaultModel||"";
+ if(!cur.kind){c.innerHTML=`<p class="hint">Everything the assistant has run, newest first.</p>`;return}
+ c.innerHTML=`<div class="card"><p class="hint">${esc(cur.hint)}</p>
+ <textarea id="q" placeholder="${esc(cur.placeholder)}"></textarea>
+ <div class="row"><select class="msel" id="msel"></select>
+ <button class="go" id="go">Run</button></div>
+ <div class="ex">${cur.examples.map(e=>`<button type="button">${esc(e)}</button>`).join("")}</div></div>`;
+ $("#msel").onchange=e=>{model=e.target.value};
+ document.querySelectorAll(".ex button").forEach(b=>b.onclick=()=>{$("#q").value=b.textContent;$("#q").focus()});
+ $("#go").onclick=window.runAgent;window.fillModelSel&&window.fillModelSel();window.extras&&window.extras()}
+async function submit(){const q=$("#q").value.trim();if(!q)return;
+ if(!tok()){$("#dlg").showModal();return}
+ const b=$("#go");b.disabled=true;
+ try{const r=await fetch("/research",{method:"POST",headers:{"Content-Type":"application/json","X-Token":tok()},body:JSON.stringify({question:q,model:model})});
+  if(r.status==401){try{delete localStorage.tok}catch(e){}$("#tokmsg").textContent="That token was rejected. Paste it again.";$("#dlg").showModal()}
+  else{$("#q").value="";last="";await load()}}
+ catch(e){alert("Could not reach the server")}b.disabled=false}
+function card(t){const run=t.status==="running"||t.status==="queued";
+ const el=run?Date.now()/1000-t.created:t.updated-t.created;const r=t.result||{};const isOpen=open.has(t.id)||run;
+ const label=t.status==="queued"?"Queued":t.status==="running"?"Working":t.status==="done"?"Done":"Failed";
+ let body="";
+ if(run)body=`<div class="prog">${esc(t.progress||"Starting…")}</div><div class="bar"><b></b></div>`;
+ if(t.status==="done"&&r.answer){
+  const srcs=(r.sources||[]).filter(u=>/^https?:\/\//.test(u)).map(u=>`<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(host(u))} ↗</a>`).join("");
+  body=`<details data-id="${t.id}" ${isOpen||true?"open":""}><summary>Answer</summary><div class="ans">${md(r.answer)}${srcs?`<div class="meta" style="margin-top:8px">Sources</div><div class="src">${srcs}</div>`:""}</div></details>`+(window.extraBody?window.extraBody(r):"")}
+ if(t.error)body+=`<div class="err">${esc(t.error)}</div>`;
+ const title=(t.payload&&t.payload.question)||t.kind+(t.payload&&t.payload.seconds?" "+t.payload.seconds+"s":"");
+ const mdl=t.payload&&t.payload.model?` · ${esc(t.payload.model)}`:"";
+ return `<div class="card t"><p class="q">${esc(title)}</p><div class="meta"><span class="pill ${t.status}"><i></i>${label}</span><span>${dur(el)}</span><span>·</span><span>${ago(t.created)}${mdl}</span></div>${body}</div>`}
+async function load(){if(cur.id==="chat"||cur.id==="music"||cur.id==="youtube"||cur.id==="faces"||cur.id==="automations")return;try{const d=await (await fetch(`/api/tasks?kind=${encodeURIComponent(cur.kind)}&limit=30`,{headers:{"X-Token":tok()}})).json();
+ const sig=JSON.stringify(d.map(t=>[t.id,t.status,t.progress,t.updated]));if(sig===last&&!d.some(t=>t.status==="running"))return;last=sig;
+ $("#list").innerHTML=d.length?d.map(card).join(""):`<div class="empty">Nothing here yet.</div>`}catch(e){}}
+$("#gear").onclick=()=>{$("#phoneapp").hidden=!/Android/.test(navigator.userAgent);$("#phonesetup").href=`karu://setup?u=${encodeURIComponent(location.origin)}&t=${encodeURIComponent(tok())}`;$("#tok").value="";$("#tokmsg").textContent="Stored only in this browser. Viewing tasks needs no token; starting them does.";$("#dlg").showModal()};
+$("#save").onclick=()=>{const v=$("#tok").value.trim();if(v){try{localStorage.tok=v}catch(e){}}};
+// shown inside the dashboard (/dash): the 🏠 button or a swipe left from the right edge goes back
+if(window.parent!==window){document.body.classList.add("framed");let inDash=false;try{if(parent.location.pathname==="/dash")document.documentElement.classList.add("dk")}catch(e){}try{inDash=parent.location.pathname==="/dash"}catch(e){}
+ if(inDash){const home=()=>parent.postMessage({type:"dash-home"},location.origin);let sw=null;
+  $("#home").hidden=false;$("#home").onclick=home;
+  document.addEventListener("touchstart",e=>{const t=e.touches[0];sw=e.touches.length===1&&t.clientX>innerWidth-40?{x:t.clientX,y:t.clientY,t:Date.now()}:null},{passive:true});
+  document.addEventListener("touchend",e=>{if(!sw)return;const t=e.changedTouches[0],dx=sw.x-t.clientX,dy=Math.abs(t.clientY-sw.y);
+   if(dx>70&&dy<dx*.7&&Date.now()-sw.t<900)home();sw=null},{passive:true})}}
+(async()=>{try{agents=await (await fetch("/agents")).json()}catch(e){agents=[]}
+ agents.push({id:"all",name:"Activity",icon:"🕘",kind:""});agents.unshift({id:"chat",name:"Chat",icon:"💬",kind:"__chat"},{id:"music",name:"Music",icon:"🎵",kind:"__music"},{id:"youtube",name:"YouTube",icon:"📺",kind:"__youtube"},{id:"faces",name:"Faces",icon:"🙂",kind:"__faces"},{id:"automations",name:"Automations",icon:"⏰",kind:"__auto"});cur=agents.find(a=>"#"+a.id===location.hash)||agents[0];
+ const only=new URLSearchParams(location.search).get("only");   // /app?only=chat: one app, no tabs (the dashboard opens each in its own window, shell.js)
+ if(only&&agents.some(a=>a.id===only)){cur=agents.find(a=>a.id===only);agents=[cur];document.body.classList.add("only");document.title=cur.name}
+ tabs();composer();load();   // (/#music opens Karu Music: the start page's link)
+ setInterval(()=>{if(!document.hidden)load()},3000)})();
+</script></body></html>

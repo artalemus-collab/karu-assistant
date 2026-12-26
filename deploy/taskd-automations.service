@@ -1,0 +1,17 @@
+# The automations engine (taskd/automations/engine.py). Talks to the API over HTTP with Karu's key; opens no port.
+[Unit]
+Description=Karu automations
+After=network-online.target taskd-api.service
+Wants=taskd-api.service
+
+[Service]
+User=@USER@
+WorkingDirectory=@ROOT@/taskd
+ExecStart=@ROOT@/venv/bin/python -m automations.engine
+Environment=PYTHONUNBUFFERED=1
+Restart=always
+RestartSec=5
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target
